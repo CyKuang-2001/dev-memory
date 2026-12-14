@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>开发问题记录 · dev-memory 演示</title>
+<style>
+:root {
+  --bg: #f7f8fa; --card: #ffffff; --border: #e3e6ec; --text: #1f2430;
+  --muted: #6b7280; --accent: #3b6ef5;
+  --proposed: #8b5cf6; --fixed: #f59e0b; --deployed: #3b82f6;
+  --verified: #10b981; --flowed: #f97316; --mixed: #6b7280;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; padding: 32px 24px 64px; background: var(--bg); color: var(--text);
+  font: 14px/1.65 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+.wrap { max-width: 1080px; margin: 0 auto; }
+h1 { font-size: 24px; margin: 0 0 6px; letter-spacing: -.01em; }
+.sub { color: var(--muted); font-size: 13px; margin-bottom: 24px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 12px; margin-bottom: 28px; }
+.stat { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+.stat .n { font-size: 24px; font-weight: 650; line-height: 1.2; }
+.stat .l { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.round { background: var(--card); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 18px; overflow: hidden; }
+.round-head { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.round-title { font-size: 15px; font-weight: 640; }
+.round-time { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.badge {
+  display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 600;
+  padding: 2px 9px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap;
+}
+.b-proposed { color: var(--proposed); background: #f5f3ff; }
+.b-fixed { color: var(--fixed); background: #fffbeb; }
+.b-deployed { color: var(--deployed); background: #eff6ff; }
+.b-verified { color: var(--verified); background: #ecfdf5; }
+.b-flowed { color: var(--flowed); background: #fff7ed; }
+.b-mixed { color: var(--mixed); background: #f9fafb; }
+.issues { padding: 4px 18px 14px; }
+.issue { padding: 14px 0; border-bottom: 1px dashed var(--border); }
+.issue:last-child { border-bottom: 0; }
+.issue-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.seq { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 12.5px; }
+.ititle { font-weight: 620; font-size: 14px; }
+.times { color: var(--muted); font-size: 11.5px; margin-left: auto; font-variant-numeric: tabular-nums; }
+.kv { margin: 5px 0 0 0; padding: 0; list-style: none; }
+.kv li { position: relative; padding-left: 14px; font-size: 13px; color: #374151; }
+.kv li::before { content: ""; position: absolute; left: 2px; top: 9px; width: 4px; height: 4px; border-radius: 50%; background: #cbd5e1; }
+.src { color: var(--flowed); font-size: 12.5px; margin: 4px 0; }
+.sol { background: #f0f7ff; border-left: 3px solid var(--accent); border-radius: 0 6px 6px 0; padding: 8px 12px; margin-top: 8px; }
+.sol-h { font-size: 11.5px; font-weight: 700; color: var(--accent); margin-bottom: 3px; letter-spacing: .04em; }
+.sol p { margin: 2px 0; font-size: 13px; }
+.warn { color: #b45309; background: #fffbeb; }
+.thumbs { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.thumbs img { width: 116px; height: 76px; object-fit: cover; border-radius: 6px; border: 1px solid var(--border); cursor: zoom-in; }
+footer { margin-top: 28px; color: var(--muted); font-size: 12px; text-align: center; }
+#lb { position: fixed; inset: 0; display: none; background: rgba(12,15,25,.9); z-index: 99; align-items: center; justify-content: center; cursor: zoom-out; }
+#lb.on { display: flex; }
+#lb img { max-width: 92vw; max-height: 92vh; border-radius: 8px; box-shadow: 0 8px 40px rgba(0,0,0,.5); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>开发问题记录 · dev-memory 演示</h1>
+  <div class="sub">记录 → 部署 → 验证 → 销项/流转。共 2 轮。</div>
+  <div class="stats"><div class="stat"><div class="n">2</div><div class="l">独立问题</div></div><div class="stat"><div class="n">1</div><div class="l">已解决</div></div><div class="stat"><div class="n">0</div><div class="l">待验证</div></div><div class="stat"><div class="n">0</div><div class="l">待部署</div></div><div class="stat"><div class="n">1</div><div class="l">未执行</div></div><div class="stat"><div class="n">0</div><div class="l">流转中</div></div></div>
+  <section class="round">
+  <div class="round-head">
+    <span class="round-title">第 2 轮 · 第 2 轮</span>
+    <span class="badge b-proposed">📝 方案已出未执行</span>
+    
+    <span class="round-time">2026-12-14 11:29:55</span>
+  </div>
+  <div class="issues"><div class="issue"><div class="issue-head"><span class="seq">2-1</span><span class="ititle">旧版去重计数重复累加</span><span class="badge b-proposed">📝 方案已出未执行</span><span class="times">🕐 2026-12-14 11:29:55</span></div><ul class="kv"><li>连续记录两次后计数翻倍</li></ul><div class="src">↪ 由第 1 轮 1-2 流转（原方案：改为基于 baseline 的增量合并；写入后回读刷新缓存）</div><div class="sol"><div class="sol-h">方案</div><p>改用磁盘快照比对，写入后回读</p></div></div></div>
+</section><section class="round">
+  <div class="round-head">
+    <span class="round-title">第 1 轮 · 第 1 轮</span>
+    <span class="badge b-flowed">↪️ 流转下一轮</span>
+    
+    <span class="round-time">2026-12-14 11:29:55</span>
+  </div>
+  <div class="issues"><div class="issue"><div class="issue-head"><span class="seq">1-1</span><span class="ititle">dsh 编辑文件报 old_string was not found</span><span class="badge b-verified">✅ 已解决</span><span class="times">🕐 2026-12-14 11:29:55 · ✅ 2026-12-14 11:29:55</span></div><ul class="kv"><li>定位：编辑时报错</li><li>根因：编辑前未读取最新文件</li><li>方向：先 read 再改</li></ul><div class="sol"><div class="sol-h">方案</div><p>Edit 前先 Read 获取最新内容</p><p>external 修改后重新读取</p></div></div><div class="issue"><div class="issue-head"><span class="seq">1-2</span><span class="ititle">旧版去重计数重复累加</span><span class="badge b-flowed">↪️ 流转下一轮</span><span class="times">🕐 2026-12-14 11:29:55 · ✅ 2026-12-14 11:29:55</span></div><ul class="kv"><li>连续记录两次后计数翻倍</li></ul><div class="sol"><div class="sol-h">方案</div><p>改为基于 baseline 的增量合并</p><p>写入后回读刷新缓存</p></div></div></div>
+</section>
+  <footer>由 dev-memory 生成 · MD 是真源，本页仅用于查看</footer>
+</div>
+<div id="lb"><img alt="预览"></div>
+<script>
+document.querySelectorAll('.thumbs img').forEach(function (img) {
+  img.addEventListener('click', function () {
+    var lb = document.getElementById('lb')
+    lb.querySelector('img').src = img.src
+    lb.classList.add('on')
+  })
+})
+document.getElementById('lb').addEventListener('click', function () {
+  this.classList.remove('on')
+})
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape') document.getElementById('lb').classList.remove('on')
+})
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+# dsh-dev-memory bundle patch: mounts dev-memory into the profile layer stack.
+# Later layers (profile's own cordis.patch.yml, home patch, --patch overlays)
+# can override these rows by id.
+- insert:
+    - id: dsh-dev-memory
+      name: 'dsh-dev-memory'

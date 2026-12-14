@@ -1,0 +1,55 @@
+{
+  "name": "dsh-dev-memory",
+  "version": "0.2.0",
+  "type": "module",
+  "description": "dsh 插件：开发问题记录与修复闭环。按轮次记录问题、五态流转（方案→已改→已部署→已解决/流转），提供 memory_* 工具、HTML 展示页与右侧面板 UI。",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "cordis.patch.yml",
+    "dsh.plugin.json",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "check": "node --check src/index.js && node --check src/tools.js && node --check src/capture.js && node --check src/route.js && node --check src/tracker/tracker.js && node --check src/tracker/doc.js && node --check src/tracker/render.js && node --check src/tracker/migrate.js",
+    "test": "node tests/run.mjs",
+    "prepublishOnly": "npm run build && npm run check && npm test"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "memory",
+    "dev-memory",
+    "issue-tracking"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-client-ui-sidebar-right",
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-locale"
+      ],
+      "platform": "web"
+    }
+  },
+  "devDependencies": {
+    "@deepseek-ai/dsh-tools": "0.0.1-rc.1",
+    "esbuild": "^0.28.2"
+  }
+}

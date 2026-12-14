@@ -1,0 +1,12 @@
+# 依赖
+node_modules/
+
+# 临时诊断与日志
+diag.log
+*.log
+
+# 插件运行时生成的本地数据
+.dev-issues/
+
+# 系统文件
+.DS_Store

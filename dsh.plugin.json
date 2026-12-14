@@ -1,0 +1,17 @@
+{
+  "id": "dsh-dev-memory",
+  "version": "0.2.0",
+  "main": "./lib/index.js",
+  "client": "./lib/client.js",
+  "description": "开发问题记录与修复闭环：轮次化记录、五态流转、HTML 展示与右侧面板 UI",
+  "engines": {
+    "dsh": ">=0.1.0-rc.6"
+  },
+  "contributes": {
+    "tools": [
+      "memory_init", "memory_add", "memory_list", "memory_execute",
+      "memory_deploy", "memory_next", "memory_resolve", "memory_image", "memory_html"
+    ],
+    "skills": []
+  }
+}
