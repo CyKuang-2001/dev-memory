@@ -11,6 +11,7 @@ import { Tracker } from '../src/tracker/tracker.js'
 import { migrateLegacy } from '../src/tracker/migrate.js'
 import { renderHtml, computeStats } from '../src/tracker/render.js'
 import { parseRounds } from '../src/tracker/doc.js'
+import { buildIssueQuote } from '../src/quote.js'
 
 let passed = 0
 function test(name, fn) {
@@ -258,7 +259,78 @@ test('flowOne 只流转单条未解决问题，不影响同轮其他问题', () 
   assert.equal(round2.issues[0].status, 'proposed')
 })
 
+console.log('下一轮：流转本轮所有未解决问题')
+
+test('advance 把本轮未解决问题全部流转到新轮，已解决/已流转不动', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dm-test-'))
+  const t = new Tracker({ projectDir: dir, scope: 's1' })
+  t.init()
+  t.add([
+    { title: 'A', desc: 'd', solution: 'sA' },
+    { title: 'B', desc: 'd', solution: 'sB' },
+    { title: 'C', desc: 'd', solution: 'sC' },
+  ])
+  t.setStatus(1, 1, 'verified')  // A 已解决
+  t.flowOne(1, 2)                // B 已流转（生成了第 2 轮）
+  // 第 1 轮剩 C 未解决；点「下一轮」
+  const res = t.advance(1)
+  assert.ok(res.next_round >= 3)
+  const d = t.data()
+  const round1 = d.find(x => x.round === 1)
+  assert.equal(round1.issues.find(i => i.seq === 1).status, 'verified', 'A 保持已解决')
+  assert.equal(round1.issues.find(i => i.seq === 2).status, 'flowed', 'B 不重复流转')
+  assert.equal(round1.issues.find(i => i.seq === 3).status, 'flowed', 'C 被流转')
+  const newRound = d.find(x => x.round === res.next_round)
+  assert.equal(newRound.issues.length, 1)
+  assert.equal(newRound.issues[0].title, 'C')
+  assert.equal(newRound.issues[0].status, 'proposed')
+})
+
+console.log('六段结构（来源/思考/问题配图/方案/结果/结果配图）')
+
+test('问题六段字段可记录、解析、编辑且互不丢失', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dm-test-'))
+  const t = new Tracker({ projectDir: dir, scope: 's1' })
+  t.init()
+  t.add([{
+    title: '六段', source: '来源X',
+    desc: ['思1', '思2'], solution: ['方1', '方2'], result: ['结1', '结2'],
+    images: ['a.png', 'b.png'], resultImages: ['r1.png'],
+  }])
+  const it = t.data()[0].issues[0]
+  assert.equal(it.source, '来源X')
+  assert.deepEqual(it.desc, ['思1', '思2'])
+  assert.deepEqual(it.solution, ['方1', '方2'])
+  assert.deepEqual(it.result, ['结1', '结2'])
+  assert.deepEqual(it.images, ['a.png', 'b.png'])
+  assert.deepEqual(it.resultImages, ['r1.png'])
+  // 编辑执行结果，源与配图应保留
+  t.update(1, 1, { result: ['结1改', '结2改'] })
+  const after = t.data()[0].issues[0]
+  assert.deepEqual(after.result, ['结1改', '结2改'])
+  assert.deepEqual(after.images, ['a.png', 'b.png'], '问题配图保留')
+  assert.deepEqual(after.resultImages, ['r1.png'], '结果配图保留')
+  assert.equal(after.source, '来源X', '来源保留')
+})
+
 console.log('客户端产物')
+
+test('buildIssueQuote 生成引用正文与摘要（含状态/来源/分点）', () => {
+  const q = buildIssueQuote({
+    seq: 2, title: '按钮错位', status: 'proposed', source: '用户反馈',
+    desc: ['布局没对齐', '间距过大'], solution: ['改用 flex', '统一 gap'], result: ['已修复'],
+  }, 3)
+  assert.match(q.text, /第3轮 问题2/)
+  assert.match(q.text, /状态：方案已出未执行/)
+  assert.match(q.text, /问题来源：用户反馈/)
+  assert.match(q.text, /思考过程：/)
+  assert.match(q.text, /- 布局没对齐/)
+  assert.match(q.text, /解决方案：/)
+  assert.match(q.text, /执行结果：/)
+  assert.equal(q.summary.title, '第3轮 · 问题2')
+  assert.equal(q.summary.detail, '方案已出未执行')
+  assert.equal(q.summary.body, '按钮错位')
+})
 
 test('lib/client.js 为 __ModuleLoader__ 格式且 apply 可注册', async () => {
   const vm = await import('node:vm')

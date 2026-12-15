@@ -115,17 +115,23 @@ export function nextRoundId(blocks) {
   return Math.max(0, ...blocks.map(([r]) => r)) + 1
 }
 
-/** 渲染一条问题记录 */
+/** 渲染一条问题记录（六段结构：来源 / 思考 / 问题配图 / 方案 / 结果 / 结果配图） */
 export function renderIssue(rid, seq, item, ts) {
   const iid = `${rid}-${seq}`
   const t = String(item.title || '').trim()
   const descPts = asPoints(item.desc)
   const solPts = asPoints(item.solution)
+  const resultPts = asPoints(item.result)
   const img = String(item.image || '').trim()
   const imgs = Array.isArray(item.images)
     ? item.images.map(x => String(x).trim()).filter(Boolean)
     : []
   if (img && !imgs.includes(img)) imgs.unshift(img)
+  const rimg = String(item.resultImage || '').trim()
+  const rimgs = Array.isArray(item.resultImages)
+    ? item.resultImages.map(x => String(x).trim()).filter(Boolean)
+    : []
+  if (rimg && !rimgs.includes(rimg)) rimgs.unshift(rimg)
   const source = String(item.source || '').trim()
   const lineage = String(item.lineage || '').trim() || iid
   const lin = lineage ? ` lineage:${lineage}` : ''
@@ -139,12 +145,14 @@ export function renderIssue(rid, seq, item, ts) {
 
   const lines = [head]
   if (source) lines.push(`   - 来源：${source}`)
-  for (const im of imgs) lines.push(`   - 配图：![${t}](${im})`)
   // 两个及以上分点时，标题行不再带描述，统一用 - 思考： 行
   if (descPts.length >= 2) {
     for (const dp of descPts) lines.push(`   - 思考：${dp}`)
   }
+  for (const im of imgs) lines.push(`   - 问题配图：![${t}](${im})`)
   for (const sp of solPts) lines.push(`   - 方案：${sp}`)
+  for (const rp of resultPts) lines.push(`   - 结果：${rp}`)
+  for (const rim of rimgs) lines.push(`   - 结果配图：![${t}](${rim})`)
   return lines.join('\n')
 }
 
@@ -188,8 +196,10 @@ export function rewriteIssue(content, iid, patch = {}) {
     title: patch.title != null ? String(patch.title) : old.title,
     desc: patch.desc != null ? patch.desc : old.desc,
     solution: patch.solution != null ? patch.solution : old.solution,
+    result: patch.result != null ? patch.result : old.result,
     status: old.status, done: old.done, lineage: old.lineage,
-    source: old.source, images: old.images,
+    source: patch.source != null ? patch.source : old.source,
+    images: old.images, resultImages: old.resultImages,
   }
   const seq = old.seq
   const rendered = renderIssue(rid, seq, merged, old.time || nowStr())
@@ -291,16 +301,23 @@ export function parseRounds(content) {
       let inlineDesc = ''
       const solPts = []
       const thoughtPts = []
+      const resultPts = []
       const imgs = []
+      const rimgs = []
       let source = ''
       for (const ln of lines) {
         if (ln.startsWith('- 方案：') || ln.startsWith('- 方案（已失效）：')) {
           solPts.push(ln.split('：').slice(1).join('：').trim())
         } else if (ln.startsWith('- 思考：')) {
           thoughtPts.push(ln.split('：').slice(1).join('：').trim())
+        } else if (ln.startsWith('- 结果配图：')) {
+          const mm = /\(([^)]+)\)/.exec(ln)
+          if (mm) rimgs.push(mm[1].trim())
+        } else if (ln.startsWith('- 结果：')) {
+          resultPts.push(ln.split('：').slice(1).join('：').trim())
         } else if (ln.startsWith('- 来源：')) {
           source = ln.split('：').slice(1).join('：').trim()
-        } else if (ln.startsWith('- 配图：')) {
+        } else if (ln.startsWith('- 问题配图：') || ln.startsWith('- 配图：')) {
           const mm = /\(([^)]+)\)/.exec(ln)
           if (mm) imgs.push(mm[1].trim())
         } else if (!titleTxt && ln.includes('**')) {
@@ -313,12 +330,14 @@ export function parseRounds(content) {
       }
       const desc = thoughtPts.length ? thoughtPts : inlineDesc
       const solution = solPts.length >= 2 ? solPts : (solPts[0] || '')
+      const result = resultPts.length >= 2 ? resultPts : (resultPts[0] || '')
       return {
         seq, id: iid, status: m[2],
         time: (m[3] || '').trim(), done: (m[4] || '').trim(),
         lineage: (m[5] || '').trim(),
-        title: titleTxt || iid, desc, solution,
+        title: titleTxt || iid, desc, solution, result,
         image: imgs[0] || '', images: imgs, source,
+        resultImage: rimgs[0] || '', resultImages: rimgs,
       }
     })
     return { round: rid, status: blockStatus(b), time: blockTime(b), title, issues }

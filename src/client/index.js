@@ -11,6 +11,7 @@
  *   sidebar.right.pane.tab.title   标签页标题
  */
 import { useCallback, useEffect, useState, createElement as h, Fragment } from 'react'
+import { buildIssueQuote } from '../quote.js'
 
 export const inject = ['slots', 'sidebarRightTabs', 'sidebarRight']
 
@@ -71,6 +72,16 @@ const CSS = `
 .dm-rtime { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .dm-spacer { flex: 1; }
 .dm-count { font-size: 11px; color: var(--muted); }
+.dm-next-round { margin-left: 4px; }
+.dm-next-round:disabled { opacity: .45; cursor: default; }
+
+/* 展开/收起历史轮次按钮 */
+.dm-toggle-rounds {
+  display: block; width: 100%; margin: 4px 0 8px; padding: 9px 0;
+  font-size: 12px; color: var(--brand); background: #fff;
+  border: 1px dashed #c7d2fe; border-radius: 11px; cursor: pointer;
+}
+.dm-toggle-rounds:hover { background: var(--brand-soft); border-color: var(--brand); }
 .dm-progress { height: 4px; background: #eef2f7; }
 .dm-progress i { display: block; height: 100%; background: linear-gradient(90deg,#34d399,#059669); }
 
@@ -83,12 +94,46 @@ const CSS = `
 .dm-title { font-weight: 700; font-size: 13.5px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .dm-itime { margin: 4px 0 6px; font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; display: flex; flex-wrap: wrap; gap: 10px; }
 .dm-itime .done { color: var(--verified); }
-.dm-desc { margin: 5px 0 8px; font-size: 12.5px; color: #374151; }
-.dm-desc p { margin: 2px 0; }
-.dm-src { margin: 0 0 8px; font-size: 11.5px; color: var(--flowed); background: var(--flowed-bg); border-radius: 6px; padding: 3px 8px; display: inline-block; }
-.dm-sol { background: #f8fafc; border-left: 3px solid #a5b4fc; border-radius: 0 8px 8px 0; margin-top: 6px; padding: 6px 10px; font-size: 12px; color: #334155; }
-.dm-sol b { color: var(--brand); }
-.dm-sol p { margin: 2px 0; }
+
+/* 六段结构：来源 / 思考 / 问题配图 / 方案 / 结果 / 结果配图 */
+.dm-sec { margin: 8px 0; }
+.dm-sec-h {
+  display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700;
+  color: var(--brand); margin-bottom: 4px;
+}
+.dm-sec-h::before { content: ''; width: 3px; height: 13px; border-radius: 2px; background: var(--brand); }
+.dm-sec.source .dm-sec-h { color: var(--flowed); }
+.dm-sec.source .dm-sec-h::before { background: var(--flowed); }
+.dm-sec.result .dm-sec-h { color: var(--verified); }
+.dm-sec.result .dm-sec-h::before { background: var(--verified); }
+
+/* 分点列表（圆形编号 + 分隔虚线） */
+.dm-points { display: flex; flex-direction: column; gap: 2px; }
+.dm-point { display: flex; gap: 8px; padding: 7px 0; align-items: flex-start; border-bottom: 1px dashed #eef1f6; }
+.dm-point:last-child { border-bottom: 0; }
+.dm-point .idx {
+  flex: 0 0 18px; height: 18px; border-radius: 50%; background: var(--brand); color: #fff;
+  font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; line-height: 1; margin-top: 1px;
+}
+.dm-sec.result .dm-point .idx { background: var(--verified); }
+.dm-point .txt { flex: 1; min-width: 0; font-size: 12.5px; color: #374151; line-height: 1.55; }
+
+/* 来源胶囊 */
+.dm-src-pill { display: inline-block; font-size: 11.5px; color: var(--flowed); background: var(--flowed-bg); border-radius: 6px; padding: 3px 9px; }
+
+/* 多图画廊：横向滑移 */
+.dm-gallery { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scroll-snap-type: x mandatory; }
+.dm-gallery::-webkit-scrollbar { height: 6px; }
+.dm-gallery::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+.dm-gallery img {
+  flex: 0 0 auto; width: 104px; height: 68px; object-fit: cover; border-radius: 7px;
+  border: 1px solid var(--line); cursor: zoom-in; scroll-snap-align: start;
+}
+.dm-gallery img:hover { opacity: .88; }
+.dm-gallery .more {
+  flex: 0 0 auto; width: 104px; height: 68px; border-radius: 7px; border: 1px dashed #cbd5e1;
+  display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 11px; cursor: pointer;
+}
 
 /* 状态徽章 */
 .dm-badge { font-size: 10.5px; font-weight: 700; padding: 1px 8px; border-radius: 999px; white-space: nowrap; }
@@ -101,11 +146,6 @@ const CSS = `
 .s-proposed { background: var(--proposed); } .s-fixed { background: var(--proposed); }
 .s-deployed { background: var(--deployed); } .s-verified { background: var(--verified); }
 .s-flowed { background: var(--flowed); } .s-mixed { background: var(--muted); }
-
-/* 配图缩略图 */
-.dm-shots { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
-.dm-shots img { width: 96px; height: 62px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); cursor: zoom-in; }
-.dm-shots img:hover { opacity: .88; }
 
 /* 操作按钮 */
 .dm-actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
@@ -125,13 +165,30 @@ const CSS = `
 .dm-btn.primary:hover:not(:disabled) { background: #4338ca; color: #fff; }
 .dm-btn.flow { color: var(--flowed); border-color: #c4b5fd; }
 .dm-btn.flow:hover:not(:disabled) { border-color: var(--flowed); color: var(--flowed); }
+.dm-btn.quote { color: #0891b2; border-color: #a5f3fc; }
+.dm-btn.quote:hover:not(:disabled) { border-color: #0891b2; color: #0891b2; }
 
 /* 空态 */
 .dm-empty { color: var(--muted); text-align: center; padding: 40px 16px; font-size: 12.5px; }
 
-/* 灯箱 */
-.dm-lb { position: fixed; inset: 0; z-index: 9999; background: rgba(241,245,249,.97); display: flex; align-items: center; justify-content: center; padding: 24px; cursor: zoom-out; }
-.dm-lb img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 10px; box-shadow: 0 20px 60px rgba(16,24,40,.25); background: #fff; }
+/* 图片查看器：多图左右滑移 + 滚轮缩放 */
+.dm-lb { position: fixed; inset: 0; z-index: 9999; background: rgba(15,23,42,.92); display: flex; align-items: center; justify-content: center; padding: 0; }
+.dm-lb .stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; cursor: grab; }
+.dm-lb .stage:active { cursor: grabbing; }
+.dm-lb .stage img { max-width: none; object-fit: contain; border-radius: 8px; box-shadow: 0 20px 60px rgba(0,0,0,.5); transition: transform .08s ease-out; user-select: none; }
+.dm-lb .bar {
+  position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 10px;
+  padding: 12px 16px; color: #e5e7eb; font-size: 12.5px; background: linear-gradient(180deg,rgba(0,0,0,.5),transparent);
+}
+.dm-lb .bar .sp { flex: 1; }
+.dm-lb .bar button, .dm-lb .nav {
+  background: rgba(255,255,255,.12); color: #fff; border: 1px solid rgba(255,255,255,.25);
+  border-radius: 8px; cursor: pointer; font-size: 13px; padding: 4px 10px; line-height: 1.4;
+}
+.dm-lb .bar button:hover, .dm-lb .nav:hover { background: rgba(255,255,255,.22); }
+.dm-lb .nav { position: absolute; top: 50%; transform: translateY(-50%); width: 40px; height: 64px; font-size: 22px; display: flex; align-items: center; justify-content: center; }
+.dm-lb .nav.prev { left: 12px; }
+.dm-lb .nav.next { right: 12px; }
 
 /* Start 页卡片 */
 .dm-guide { width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid #e3e6ec; border-radius: 10px; background: #fff; cursor: pointer; text-align: left; }
@@ -162,13 +219,16 @@ function toPoints(v) {
 }
 
 /** 面板主体：Hero + 统计 + 图例 + 轮次时间线 + 状态操作 + 配图灯箱 */
-function Panel({ sessionId }) {
+function Panel({ sessionId, inputActions }) {
   const [state, setState] = useState(null)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
-  const [lightbox, setLightbox] = useState('')
-  // 正在编辑的问题：{ id, title, desc, solution }
+  // 图片查看器：{ list: string[], index: number, scale: number }
+  const [viewer, setViewer] = useState(null)
+  // 正在编辑的问题
   const [editing, setEditing] = useState(null)
+  // 是否展开全部历史轮次（默认只渲染最近 2 轮，避免过多渲染）
+  const [showAll, setShowAll] = useState(false)
 
   // 会话级隔离：请求带上当前会话 ID，宿主按会话解析各自的问题记录
   const urlOf = useCallback(() => (sessionId ? `${ROUTE}?session=${encodeURIComponent(sessionId)}` : ROUTE), [sessionId])
@@ -183,13 +243,21 @@ function Panel({ sessionId }) {
 
   useEffect(() => { load() }, [load, sessionId])
 
-  // 灯箱：ESC 关闭
+  // 图片查看器：ESC 关闭、←/→ 切换、+/- 缩放
   useEffect(() => {
-    if (!lightbox || typeof document === 'undefined') return
-    const onKey = e => { if (e.key === 'Escape') setLightbox('') }
+    if (!viewer || typeof document === 'undefined') return
+    const onKey = e => {
+      if (e.key === 'Escape') setViewer(null)
+      else if (e.key === 'ArrowLeft') setViewer(v => v && v.index > 0 ? { ...v, index: v.index - 1, scale: 1 } : v)
+      else if (e.key === 'ArrowRight') setViewer(v => v && v.index < v.list.length - 1 ? { ...v, index: v.index + 1, scale: 1 } : v)
+      else if (e.key === '+' || e.key === '=') setViewer(v => v ? { ...v, scale: Math.min(6, v.scale + 0.25) } : v)
+      else if (e.key === '-') setViewer(v => v ? { ...v, scale: Math.max(0.25, v.scale - 0.25) } : v)
+    }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [lightbox])
+  }, [viewer])
+
+  const openViewer = (list, index = 0) => setViewer({ list, index, scale: 1 })
 
   const act = useCallback(async (action, extra = {}) => {
     setBusy(true)
@@ -232,16 +300,18 @@ function Panel({ sessionId }) {
   const legend = ['proposed', 'deployed', 'verified', 'flowed'].map(k =>
     h('span', { key: k }, h('i', { className: `dm-dot s-${k}` }), LABEL[k]))
 
-  // 进入编辑：把当前值铺进输入框（desc/solution 按行合并为文本域）
+  // 进入编辑：把当前值铺进输入框（分点按行合并为文本域）
   const startEdit = it => {
     setEditing({
       id: it.id, round: Number(it.id.split('-')[0]), seq: it.seq,
       title: it.title || '',
+      source: it.source || '',
       desc: toPoints(it.desc).join('\n'),
       solution: toPoints(it.solution).join('\n'),
+      result: toPoints(it.result).join('\n'),
     })
   }
-  // 保存：按行拆回分点，空行忽略
+  // 保存：标题/来源单行；分点字段按行拆回数组，空行忽略
   const saveEdit = async () => {
     if (!editing) return
     const split = s => String(s || '').split('\n').map(x => x.trim()).filter(Boolean)
@@ -249,8 +319,10 @@ function Panel({ sessionId }) {
       round: editing.round, seq: editing.seq,
       patch: {
         title: editing.title.trim(),
+        source: editing.source.trim(),
         desc: split(editing.desc),
         solution: split(editing.solution),
+        result: split(editing.result),
       },
     })
     setEditing(null)
@@ -269,8 +341,21 @@ function Panel({ sessionId }) {
     const canNext = idx >= 0 && idx < CHAIN.length - 1 && !locked
     // 「未解决」= 未 verified 且未 flowed，才显示流转按钮
     const flowable = it.status !== 'verified' && !locked
+    // 引用到对话框：把该问题信息作为引用插入输入框（不发送）
+    // 不传 summary，直接传正文：引用块整段继承蓝色字体、单行省略号缩略；悬停看全文，发送时带完整内容。
+    const canQuote = typeof inputActions?.insertQuote === 'function'
+    const quote = () => {
+      if (!canQuote) return
+      const q = buildIssueQuote(it, r.round)
+      const ok = inputActions.insertQuote(q.text)
+      if (!ok) setErr('无法引用：当前输入框不可编辑（可能正在发送或处于特殊状态）')
+      else setErr('')
+    }
     return h('div', { className: 'dm-actions' },
       h('button', { className: 'dm-btn', disabled: busy, onClick: () => startEdit(it) }, '编辑'),
+      canQuote
+        ? h('button', { className: 'dm-btn quote', disabled: busy, title: '把该问题信息作为引用插入对话框', onClick: quote }, '引用到对话')
+        : null,
       h('button', {
         type: 'button', className: 'dm-btn', disabled: busy || !canPrev,
         title: idx > 0 ? `上一页：${LABEL[CHAIN[idx - 1]]}` : '已是第一步',
@@ -286,23 +371,40 @@ function Panel({ sessionId }) {
         : null)
   }
 
+  // 分点渲染：圆形编号 + 分隔线（对齐 dev-issue-tracker 的方案卡片样式）
+  const points = list => h('div', { className: 'dm-points' },
+    list.map((x, i) => h('div', { className: 'dm-point', key: i },
+      h('span', { className: 'idx' }, i + 1),
+      h('span', { className: 'txt' }, x))))
+
+  // 多图画廊：横向滑移查看，点击打开查看器
+  const gallery = (list, allImgs) => h('div', { className: 'dm-gallery' },
+    list.map((src, i) => h('img', {
+      key: i, src, alt: '', onClick: () => openViewer(allImgs, allImgs.indexOf(src)),
+    })))
+
+  const section = (title, cls, body) => h('div', { className: 'dm-sec ' + (cls || '') },
+    h('div', { className: 'dm-sec-h' }, title), body)
+
   const renderIssue = (it, r) => {
     const desc = toPoints(it.desc)
     const sol = toPoints(it.solution)
+    const result = toPoints(it.result)
     const imgs = (it.images || []).filter(Boolean)
+    const rimgs = (it.resultImages || []).filter(Boolean)
     const times = []
     if (it.time) times.push(h('span', { key: 'c' }, '🕐 创建 ' + it.time))
     if (it.done) times.push(h('span', { key: 'd', className: 'done' }, '✅ 处理 ' + it.done))
 
-    // 编辑态：标题单行 + 描述多行 + 方案多行
+    // 编辑态
     if (editing && editing.id === it.id) {
-      const field = (label, key, multiline) => h('div', { className: 'dm-field' },
+      const field = (label, key, multiline, rows) => h('div', { className: 'dm-field' },
         h('label', null, label),
         multiline
           ? h('textarea', {
               value: editing[key],
               onChange: e => setEditing({ ...editing, [key]: e.target.value }),
-              rows: key === 'solution' ? 3 : 3,
+              rows: rows || 3,
             })
           : h('input', {
               value: editing[key],
@@ -312,8 +414,10 @@ function Panel({ sessionId }) {
         h('div', { className: 'dm-num' }, it.seq),
         h('div', { className: 'dm-body' },
           field('标题', 'title', false),
-          field('描述（每行一条）', 'desc', true),
-          field('方案（每行一条）', 'solution', true),
+          field('问题来源', 'source', false),
+          field('思考过程（每行一条）', 'desc', true),
+          field('解决方案（每行一条）', 'solution', true),
+          field('执行结果（每行一条）', 'result', true),
           h('div', { className: 'dm-actions' },
             h('button', { className: 'dm-btn primary', disabled: busy, onClick: saveEdit }, '保存'),
             h('button', { className: 'dm-btn', disabled: busy, onClick: () => setEditing(null) }, '取消'))))
@@ -327,15 +431,20 @@ function Panel({ sessionId }) {
           h('span', null, it.title),
           h(Badge, { status: it.status })),
         times.length ? h('div', { className: 'dm-itime' }, times) : null,
-        it.source ? h('div', { className: 'dm-src' }, '↪️ ' + it.source) : null,
-        desc.length ? h('div', { className: 'dm-desc' }, desc.map((x, i) => h('p', { key: i }, x))) : null,
+        // 1. 问题来源
+        it.source ? section('问题来源', 'source', h('span', { className: 'dm-src-pill' }, it.source)) : null,
+        // 2. 思考过程
+        desc.length ? section('思考过程', '', points(desc)) : null,
+        // 3. 问题配图
+        imgs.length ? section('问题配图', '', gallery(imgs, imgs)) : null,
+        // 4. 解决方案
         sol.length
-          ? h('div', { className: 'dm-sol' }, h('b', null, '方案：'), sol.map((x, i) => h('p', { key: i }, x)))
-          : h('div', { className: 'dm-sol', style: { borderLeftColor: '#f59e0b' } }, h('b', { style: { color: '#b45309' } }, '⚠ 未记录修复方案')),
-        imgs.length
-          ? h('div', { className: 'dm-shots' }, imgs.map((src, i) =>
-            h('img', { key: i, src, alt: it.title, onClick: () => setLightbox(src) })))
-          : null,
+          ? section('解决方案', '', points(sol))
+          : section('解决方案', '', h('div', { style: { color: '#b45309', fontSize: 12.5 } }, '⚠ 未记录修复方案')),
+        // 5. 执行结果（为空不显示）
+        result.length ? section('执行结果', 'result', points(result)) : null,
+        // 6. 结果配图
+        rimgs.length ? section('结果配图', 'result', gallery(rimgs, rimgs)) : null,
         stepper(it, r),
       ))
   }
@@ -343,14 +452,24 @@ function Panel({ sessionId }) {
   const renderRound = (r, idx) => {
     const issues = r.issues || []
     const done = issues.filter(x => x.status === 'verified').length
+    const unresolved = issues.filter(x => x.status !== 'verified' && x.status !== 'flowed').length
     const pct = issues.length ? Math.round(done / issues.length * 100) : 0
-    return h('section', { className: 'dm-round' + (idx === 0 ? ' latest' : ''), key: r.round },
+    const isLatest = idx === 0
+    return h('section', { className: 'dm-round' + (isLatest ? ' latest' : ''), key: r.round },
       h('div', { className: 'dm-rh' },
         h('h2', null, `第 ${r.round} 轮`),
         h('span', { className: 'dm-rtime' }, '🕐 ' + (r.time || '')),
-        h(Badge, { status: r.status }),
         h('span', { className: 'dm-spacer' }),
-        h('span', { className: 'dm-count' }, `${issues.length} 个问题 · ${done} 已销项`)),
+        h('span', { className: 'dm-count' }, `${issues.length} 个问题 · ${done} 已销项`),
+        isLatest
+          ? h('button', {
+              type: 'button',
+              className: 'dm-btn primary dm-next-round',
+              disabled: busy || unresolved === 0,
+              title: unresolved ? `把本轮 ${unresolved} 个未解决问题流转到下一轮` : '本轮已无未解决问题',
+              onClick: () => act('advance', { round: r.round }),
+            }, '下一轮 ›')
+          : null),
       h('div', { className: 'dm-progress' }, h('i', { style: { width: pct + '%' } })),
       h('div', { className: 'dm-issues' },
         issues.length ? issues.map(it => renderIssue(it, r)) : h('div', { className: 'dm-empty' }, '本轮暂无问题')),
@@ -368,10 +487,51 @@ function Panel({ sessionId }) {
     h('div', { className: 'dm-stats' }, statCards),
     h('div', { className: 'dm-legend' }, legend),
     h('div', { className: 'dm-rounds' },
-      rounds.length ? rounds.map(renderRound) : h('div', { className: 'dm-empty' }, '暂无问题记录')),
-    lightbox
-      ? h('div', { className: 'dm-lb', onClick: () => setLightbox('') }, h('img', { src: lightbox, alt: '预览' }))
-      : null,
+      rounds.length
+        ? [
+            ...(showAll ? rounds : rounds.slice(0, 2)).map(renderRound),
+            rounds.length > 2
+              ? h('button', {
+                  key: 'toggle',
+                  type: 'button',
+                  className: 'dm-toggle-rounds',
+                  onClick: () => setShowAll(v => !v),
+                }, showAll ? '收起历史轮次 ▲' : `展开全部 ${rounds.length} 轮 ▼`)
+              : null,
+          ]
+        : h('div', { className: 'dm-empty' }, '暂无问题记录')),
+    viewer ? h(ImageViewer, { viewer, setViewer }) : null,
+  )
+}
+
+/** 全屏图片查看器：多图左右切换 + 缩放 */
+function ImageViewer({ viewer, setViewer }) {
+  const { list, index, scale } = viewer
+  const cur = list[index]
+  const prev = () => setViewer(v => v.index > 0 ? { ...v, index: v.index - 1, scale: 1 } : v)
+  const next = () => setViewer(v => v.index < v.list.length - 1 ? { ...v, index: v.index + 1, scale: 1 } : v)
+  const zoom = d => setViewer(v => ({ ...v, scale: Math.min(6, Math.max(0.25, v.scale + d)) }))
+  return h('div', { className: 'dm-lb' },
+    h('div', { className: 'bar' },
+      h('span', null, `${index + 1} / ${list.length}`),
+      h('span', { className: 'sp' }),
+      h('button', { type: 'button', onClick: () => zoom(-0.25) }, '－'),
+      h('span', { style: { minWidth: 42, textAlign: 'center' } }, Math.round(scale * 100) + '%'),
+      h('button', { type: 'button', onClick: () => zoom(0.25) }, '＋'),
+      h('button', { type: 'button', onClick: () => setViewer(null) }, '关闭'),
+    ),
+    h('div', {
+      className: 'stage',
+      onClick: e => { if (e.target.tagName === 'IMG') return; setViewer(null) },
+      onWheel: e => { e.preventDefault?.(); zoom(e.deltaY < 0 ? 0.15 : -0.15) },
+    },
+      h('img', {
+        src: cur, alt: '预览', draggable: false,
+        style: { transform: `scale(${scale})` },
+        onDoubleClick: () => setViewer(v => ({ ...v, scale: 1 })),
+      })),
+    list.length > 1 && index > 0 ? h('button', { className: 'nav prev', type: 'button', onClick: prev }, '‹') : null,
+    list.length > 1 && index < list.length - 1 ? h('button', { className: 'nav next', type: 'button', onClick: next }, '›') : null,
   )
 }
 

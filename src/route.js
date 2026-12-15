@@ -67,6 +67,7 @@ function runAction(tracker, payload) {
     case 'update': return tracker.update(payload.round, payload.seq, payload.patch || {})
     case 'status': return tracker.setStatus(payload.round, payload.seq, payload.status)
     case 'flowOne': return tracker.flowOne(payload.round, payload.seq)
+    case 'advance': return tracker.advance(payload.round, { title: payload.title })
     case 'execute': return tracker.execute(payload.round, payload.issues || [])
     case 'deploy': return tracker.deploy(payload.round)
     case 'next':
