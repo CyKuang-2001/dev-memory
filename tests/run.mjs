@@ -185,6 +185,79 @@ test('多分点方案解析为数组', () => {
   assert.deepEqual(it.solution, ['改文件A', '改文件B'])
 })
 
+console.log('会话级隔离')
+
+test('不同会话 scope 的文档互相独立，互不影响', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dm-test-'))
+  const a = new Tracker({ projectDir: dir, scope: 'sessA' })
+  const b = new Tracker({ projectDir: dir, scope: 'sessB' })
+  a.init(); b.init()
+  a.add([{ title: '会话A的问题', desc: 'd', solution: 's' }])
+  b.add([{ title: '会话B的问题', desc: 'd', solution: 's' }])
+  // 各自目录独立，且 stateRoot 不同
+  assert.notEqual(a.stateRoot, b.stateRoot)
+  // 各自只看到自己的记录（list 只含 id/status；用文档全文断言 title 不串）
+  const ta = a.read(), tb = b.read()
+  assert.ok(ta.includes('会话A的问题') && !ta.includes('会话B的问题'))
+  assert.ok(tb.includes('会话B的问题') && !tb.includes('会话A的问题'))
+})
+
+console.log('手动编辑')
+
+test('update 改写标题/描述/方案，保留状态与 done 时间', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dm-test-'))
+  const t = new Tracker({ projectDir: dir, scope: 's1' })
+  t.init()
+  t.add([{ title: 'A', desc: 'd', solution: 's' }])
+  t.execute(1, [1]); t.deploy(1)
+  t.next({ round: 1, resolved: [1], flowed: [] })
+  const r1 = () => t.data().find(r => r.round === 1).issues[0]
+  const before = r1()
+  t.update(1, 1, { title: 'A改', desc: ['d1', 'd2'], solution: ['s改'] })
+  const after = r1()
+  // desc/solution 单点会被解析成字符串、多点成数组，统一用数组比较
+  const pts = v => (Array.isArray(v) ? v : (v ? [v] : []))
+  assert.equal(after.title, 'A改')
+  assert.deepEqual(pts(after.desc), ['d1', 'd2'])
+  assert.deepEqual(pts(after.solution), ['s改'])
+  assert.equal(after.status, before.status)
+  assert.equal(after.done, before.done)
+})
+
+console.log('状态步进器 / 单条流转')
+
+test('setStatus 前进/回退/跳级，done 时间正确维护', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dm-test-'))
+  const t = new Tracker({ projectDir: dir, scope: 's1' })
+  t.init()
+  t.add([{ title: 'A', desc: 'd', solution: 's' }])
+  const it = () => t.data().find(r => r.round === 1).issues[0]
+  t.setStatus(1, 1, 'fixed');    assert.equal(it().status, 'fixed')
+  t.setStatus(1, 1, 'deployed'); assert.equal(it().status, 'deployed')
+  t.setStatus(1, 1, 'verified'); assert.ok(it().done, '到已验证应写 done')
+  t.setStatus(1, 1, 'deployed'); assert.equal(it().done, '', '回退应清空 done')
+  t.setStatus(1, 1, 'verified'); assert.equal(it().status, 'verified', '允许链内跳级')
+  // 不能直接设 flowed
+  assert.throws(() => t.setStatus(1, 1, 'flowed'))
+})
+
+test('flowOne 只流转单条未解决问题，不影响同轮其他问题', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dm-test-'))
+  const t = new Tracker({ projectDir: dir, scope: 's1' })
+  t.init()
+  t.add([{ title: 'A', desc: 'd', solution: 's' }, { title: 'B', desc: 'd', solution: 's' }])
+  t.setStatus(1, 1, 'verified')
+  const r = t.flowOne(1, 2)
+  assert.equal(r.next_round, 2)
+  const d = t.data()
+  const round1 = d.find(x => x.round === 1)
+  const round2 = d.find(x => x.round === 2)
+  assert.equal(round1.issues.find(i => i.seq === 1).status, 'verified', 'A 不受影响')
+  assert.equal(round1.issues.find(i => i.seq === 2).status, 'flowed', 'B 标记为流转')
+  assert.equal(round2.issues[0].title, 'B', '第 2 轮承接 B')
+  assert.equal(round2.issues[0].status, 'proposed')
+})
+
 console.log('客户端产物')
 
 test('lib/client.js 为 __ModuleLoader__ 格式且 apply 可注册', async () => {
@@ -234,6 +307,16 @@ test('panelRoute 返回合法的 ConnectionFetchRoute（path 挂在 /api 下，G
   const body = await res.json()
   assert.equal(body.ok, true)
   assert.ok(Array.isArray(body.rounds))
+})
+
+test('panelRoute 按 ?session= 解析不同会话的 tracker', async () => {
+  const { panelRoute } = await import('../src/route.js')
+  const seen = []
+  const fakeTracker = { scope: 'x', stateRoot: '/tmp/x', data: () => [], archivedCount: () => 0 }
+  const route = panelRoute((scope, sessionId) => { seen.push({ scope, sessionId }); return fakeTracker })
+  const res = await route.fetch(new Request('http://localhost' + route.path + '?session=sessA', { method: 'GET' }))
+  assert.equal(res.status, 200)
+  assert.equal(seen[0].sessionId, 'sessA')
 })
 
 console.log('工具构建（真实 defineTool 校验，防回归）')
