@@ -191,10 +191,12 @@ const CSS = `
 .dm-lb .nav.next { right: 12px; }
 
 /* Start 页卡片 */
-.dm-guide { width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid #e3e6ec; border-radius: 10px; background: #fff; cursor: pointer; text-align: left; }
-.dm-guide:hover { border-color: var(--brand); }
-.dm-guide-t { font-weight: 600; font-size: 13px; }
-.dm-guide-d { font-size: 11.5px; color: #6b7280; }
+.dm-guide { box-sizing: border-box; width: 100%; max-width: 100%; min-height: 56px; display: flex; align-items: center; gap: 14px; padding: 14px 20px; border: .5px solid var(--dsw-alias-border-l3, #e0e0e0); border-radius: var(--dsw-radius-xl, 16px); background: var(--dsw-alias-bg-layer-1, #fff); color: var(--dsw-alias-label-primary, inherit); font: inherit; text-align: left; cursor: pointer; }
+.dm-guide > span:first-child { flex: none; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; color: var(--dsw-alias-label-secondary, #6b7280); }
+.dm-guide > span:last-child { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.dm-guide:hover { background: var(--dsw-alias-interactive-bg-hover, #f5f6f8); }
+.dm-guide-t { font-size: 14px; line-height: 1.4; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dm-guide-d { font-size: 11px; line-height: 1.4; color: var(--dsw-alias-label-tertiary, #8a9099); }
 `
 
 /** 图标：36×36 蓝色清单样式 */
