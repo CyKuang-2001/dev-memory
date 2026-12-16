@@ -1,7 +1,12 @@
 /**
- * 被动捕获：从 session/event 里识别失败信号，自动登记到当前轮次。
+ * 被动捕获（**默认关闭**，需显式配置 autoRecord: true 才启用）：
+ * 从 session/event 里识别失败信号，自动登记到当前轮次。
  *
- * 纯观察者，不改任何执行。捕获范围与 skill 的"识别到问题就记录"一致：
+ * 为什么默认关闭：工具调用失败、PTC 程序内失败、智能体级错误都属于**过程噪声**，
+ * 一次会话里可能连续出现几十条，把"用户真正关心的问题"淹没。默认只记录
+ * 由 memory_* 工具显式登记的问题（对话中确认过的问题及其修复方案）。
+ *
+ * 显式开启后的捕获范围：
  *   - tool/result isError     工具调用失败
  *   - tool/code-dispatch      PTC 程序内失败
  *   - agent/error             智能体级错误
@@ -40,7 +45,8 @@ function suggest(text, category) {
 
 export function createCapture(tracker, config = {}) {
   const enabled = config.enabled !== false
-  const autoRecord = config.autoRecord !== false
+  // 默认关闭：只有显式 autoRecord: true 才捕获过程失败
+  const autoRecord = config.autoRecord === true
   const title = typeof config.roundTitle === 'string' ? config.roundTitle : undefined
   const ignore = [
     ...DEFAULT_IGNORE,
